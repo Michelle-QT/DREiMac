@@ -1,6 +1,5 @@
 [![PyPI version](https://badge.fury.io/py/dreimac.svg)](https://badge.fury.io/py/dreimac)
 [![Downloads](https://static.pepy.tech/badge/dreimac)](https://pepy.tech/project/dreimac)
-[![codecov](https://codecov.io/gh/scikit-tda/dreimac/branch/master/graph/badge.svg)](https://codecov.io/gh/scikit-tda/dreimac)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![docs](https://readthedocs.org/projects/dreimac/badge/?version=latest)](https://dreimac.readthedocs.io/)
 [![DOI](https://joss.theoj.org/papers/10.21105/joss.05791/status.svg)](https://doi.org/10.21105/joss.05791)
@@ -60,7 +59,6 @@ For Jupyter notebooks with more examples, please check the [documentation](http:
 
 ## Installing
 
-Make sure your Python version is >=3.8 and <3.12.
 DREiMac depends on the following python packages, which will be installed automatically when you install with pip:
 `matplotlib`,
 `numba`,
@@ -75,7 +73,7 @@ To install the latest release:
 pip install dreimac
 ~~~~~
 
-To install directly from GitHub:
+To install directly from GitHub, use Python 3.10 or later. This version requires NumPy 2 or later.
 
 ~~~~~ bash
 pip install git+https://github.com/scikit-tda/DREiMac.git
@@ -92,9 +90,8 @@ Please include as much information as possible, including your system's informat
 If you want to check that your machine is running DREiMac properly, you may run the tests by running the following commands from the root directory of a clone of this repository.
 
 ```bash
-pip install pytest
-pip install -r requirements.txt
-pytest .
+python -m pip install ".[test]"
+python -m pytest
 ```
 
 ## Contributing

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools >= 61.0", "build", "wheel"]
+requires = ["setuptools >= 61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -18,12 +18,19 @@ maintainers = [
   { name = "Chris Tralie", email = "chris.tralie@gmail.com" },
 ]
 
-requires-python = ">=3.8, <3.12"
+requires-python = ">=3.10"
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
 
 dependencies = [
   "matplotlib >= 3.6",
   "numba >= 0.56",
-  "numpy >= 1.23",
+  "numpy>=2",
   "persim >=0.3",
   "ripser >= 0.6",
   "scipy >=1.10",
@@ -32,7 +39,7 @@ dependencies = [
 keywords = ["dimensionality reduction", "topological data analysis"]
 
 [project.optional-dependencies]
-testing = ["pytest", "pytest-cov"]
+test = ["pytest", "pytest-cov"]
 
 docs = ["sphinx", "sphinx_rtd_theme", "numpydoc", "ipykernel", "nbsphinx"]
 
@@ -41,3 +48,9 @@ Homepage = "https://dreimac.scikit-tda.org"
 Documentation = "https://dreimac.scikit-tda.org"
 Repository = "https://github.com/scikit-tda/DREiMac"
 Issues = "https://github.com/scikit-tda/DREiMac/issues"
+
+[tool.setuptools.dynamic]
+version = {attr = "dreimac._version.__version__"}
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
