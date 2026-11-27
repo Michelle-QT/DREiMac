@@ -1649,17 +1649,20 @@ class ProjectiveMapUtils:
         ):
             print("Error: a and b need to be 1D vectors")
             return None
-        a = a.flatten()
+        dtype = np.result_type(a, b, np.float64)
+        a = a.flatten().astype(dtype, copy=False)
         a = a / np.sqrt(np.sum(a**2))
         d = a.size
 
         if b.size == 0:
             b = np.zeros(d)
             b[-1] = 1
+        b = b.astype(dtype, copy=False)
         b = b / np.sqrt(np.sum(b**2))
 
         lam = np.clip(np.dot(b, a), -1, 1)
-        c = a - lam * b
+        c = a - np.copysign(1, lam) * b
+        c -= np.dot(c, b) * b
         beta = np.linalg.norm(c)
         if beta < 1e-15:
             if lam >= 0:
