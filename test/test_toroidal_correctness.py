@@ -32,6 +32,13 @@ def test_duplicate_cocycle_indices_are_rejected():
         model.get_coordinates(cocycle_idxs=[0, 0])
 
 
+def test_distinct_dependent_cocycle_indices_are_rejected():
+    model = ToroidalCoords(product_torus(8), 64)
+    model._cocycles[1][1] = model._cocycles[1][0].copy()
+    with pytest.raises(ValueError, match="dependent harmonic representatives"):
+        model.get_coordinates(perc=0.8, cocycle_idxs=[0, 1], standard_range=False)
+
+
 def test_lll_preserves_lattice_and_reduces_basis():
     basis = np.array([[2.0, 1.0, 0.0], [0.0, 2.0, 1.0], [0.0, 0.0, 1.4]])
     reduced, change = _lll(basis)
