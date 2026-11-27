@@ -697,7 +697,11 @@ class PartUnity:
             The bump function
 
         """
-        return np.exp(r_cover**2 / (ds**2 - r_cover**2))
+        return np.exp(PartUnity._exp_log_weight(ds, r_cover))
+
+    @staticmethod
+    def _exp_log_weight(ds, r_cover):
+        return -1 / (((r_cover - ds) / r_cover) * (1 + ds / r_cover))
 
 class PPCA:
     """

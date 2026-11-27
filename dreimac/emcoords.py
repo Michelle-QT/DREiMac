@@ -4,7 +4,7 @@ A superclass for shared code across all different types of coordinates
 import numpy as np
 from scipy.sparse.linalg import lsqr
 import time
-from .utils import CohomologyUtils
+from .utils import CohomologyUtils, PartUnity
 from ripser import ripser
 import warnings
 
@@ -124,7 +124,10 @@ class EMCoords(object):
         Parameters
         ----------
         perc : float
-            Percent coverage
+            Finite interpolation parameter in [0, 1]. The open Rips threshold
+            excludes simplices at exactly that threshold. In particular, when
+            standard_range is False, perc=0 can exclude the simplices that
+            create the selected class at its birth.
         cohomdeath: float
             Cohomological death
         cohombirth: float
@@ -140,6 +143,8 @@ class EMCoords(object):
         rips_threshold : float
 
         """
+        if not 0 <= perc <= 1:
+            raise ValueError("perc must be finite and between 0 and 1")
         start = 2*cohomdeath_rips if standard_range else cohomdeath_rips
         end = cohombirth_rips
         if start > end:
@@ -171,15 +176,23 @@ class EMCoords(object):
         """
         dist_land_data = self._dist_land_data
         U = dist_land_data < r_cover
-        phi = np.zeros_like(dist_land_data)
-        phi[U] = partunity_fn(dist_land_data[U], r_cover)
+        covered = U.any(axis=0)
+        if partunity_fn is PartUnity.exp:
+            log_phi = np.full(dist_land_data.shape, -np.inf)
+            log_phi[U] = PartUnity._exp_log_weight(dist_land_data[U], r_cover)
+            log_phi[:, covered] -= log_phi[:, covered].max(axis=0)
+            phi = np.exp(log_phi)
+        else:
+            phi = np.zeros(dist_land_data.shape)
+            phi[U] = partunity_fn(dist_land_data[U], r_cover)
         # Compute the partition of unity
         # varphi_j(b) = phi_j(b)/(phi_1(b) + ... + phi_{n_landmarks}(b))
         denom = np.sum(phi, 0)
-        nzero = np.sum(denom == 0)
-        if nzero > 0:
-            warnings.warn("There are {} point not covered by a landmark".format(nzero))
-            denom[denom == 0] = np.nan
+        if not covered.all():
+            warnings.warn(f"There are {(~covered).sum()} point not covered by a landmark")
+        if np.any(covered & (denom == 0)):
+            warnings.warn("The partition of unity has zero total weight at covered points")
+        denom[denom == 0] = np.nan
         varphi = phi / denom[None, :]
         # To each data point, associate the index of the first open set it belongs to
         ball_indx = np.argmax(U, 0)
