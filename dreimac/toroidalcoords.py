@@ -79,6 +79,8 @@ class ToroidalCoords(EMCoords):
         cocycle_idxs = tuple(cocycle_idxs)
         if not cocycle_idxs:
             raise ValueError("Select at least one cocycle index")
+        if len(set(cocycle_idxs)) != len(cocycle_idxs):
+            raise ValueError("Select distinct cocycle indices")
 
         # get representative cocycles and the intersection of their supports
         homological_dimension = 1
@@ -208,6 +210,9 @@ class ToroidalCoords(EMCoords):
         # if more than one cohomology class was selected
         if len(integer_cocycles) > 1:
             # compute gram matrix with inner products between harmonic representative cocycles
+            weighted_harm_reps = sqrt_inner_product_matrix @ np.stack(harm_reps).T
+            if np.linalg.matrix_rank(weighted_harm_reps) < len(harm_reps):
+                raise ValueError("The selected classes have dependent harmonic representatives")
             gram_mat = _gram_matrix(harm_reps, inner_product_matrix)
 
             # perform lattice reduction on the compute circular coordinates
@@ -219,7 +224,7 @@ class ToroidalCoords(EMCoords):
             ) = _reduce_circular_coordinates(circ_coords, gram_mat)
 
             self._original_gram_matrix = gram_mat
-            self._gram_matrix = decorrelated_vectors @ decorrelated_vectors.T
+            self._gram_matrix = decorrelated_vectors.T @ decorrelated_vectors
             self._change_basis = change_basis
 
         return circ_coords
@@ -395,8 +400,7 @@ def _gram_schmidt(B):
     for i in range(1, n):
         Ai = B[:, i]
         for j in range(0, i):
-            Aj = B[:, j]
-            # t = np.dot(B[i],B[j])
+            Aj = A[:, j]
             Ai = Ai - proj(Aj, Ai)
         A[:, i] = Ai
     return A
@@ -424,7 +428,7 @@ def _lll(B, delta=3 / 4):
                 Q = _gram_schmidt(B)
 
         # swap step
-        if np.dot(Q[:, k], Q[:, k]) > (delta - mu(k, k - 1) ** 2) * (
+        if np.dot(Q[:, k], Q[:, k]) >= (delta - mu(k, k - 1) ** 2) * (
             np.dot(Q[:, k - 1], Q[:, k - 1])
         ):
             k = k + 1
