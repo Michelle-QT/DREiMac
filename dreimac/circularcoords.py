@@ -80,3 +80,10 @@ class CircularCoords(ToroidalCoords):
             standard_range,
             check_cocycle_condition,
         )[0]
+
+    def transform(self, X, *, distance_matrix=False):
+        """Evaluate the fitted circular map and return one angle per query.
+
+        See ToroidalCoords.transform for the query formats and coverage requirement.
+        """
+        return super().transform(X, distance_matrix=distance_matrix)[0]

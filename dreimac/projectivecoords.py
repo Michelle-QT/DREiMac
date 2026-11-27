@@ -1,6 +1,5 @@
 import numpy as np
-import time
-from .utils import PartUnity, EquivariantPCA, PPCA
+from .utils import PartUnity, PPCA
 from .emcoords import EMCoords
 
 class ProjectiveCoords(EMCoords):
@@ -36,6 +35,7 @@ class ProjectiveCoords(EMCoords):
             verbose=verbose,
         )
         self.ppca = None
+        self._coordinate_fit = None
 
     def get_coordinates(
         self,
@@ -69,6 +69,8 @@ class ProjectiveCoords(EMCoords):
             Either "one-by-one", "exponential", or "direct". How to perform equivariant
             dimensionality reduction. "exponential" usually works best, being fast
             without compromising quality.
+        save_projections : bool
+            Save the projections required to transform new points.
 
         Returns
         -------
@@ -107,12 +109,30 @@ class ProjectiveCoords(EMCoords):
         cocycle_matrix[cocycle[:, 0], cocycle[:, 1]] = root_of_unity ** cocycle[:, 2]
         cocycle_matrix[cocycle[:, 1], cocycle[:, 0]] = (1 / root_of_unity) ** cocycle[:,2]
 
-        class_map = np.sqrt(varphi.T) * cocycle_matrix[ball_indx[:], :]
-
-        self.ppca = PPCA(n_components=proj_dim, projective_dim_red_mode= projective_dim_red_mode)
-
-        X = self.ppca.fit_transform(
-            class_map, self.verbose, save=save_projections
-        )
-        self._variance = self.ppca.variance
+        class_map = self._class_map(varphi, ball_indx, cocycle_matrix)
+        ppca = PPCA(n_components=proj_dim, projective_dim_red_mode=projective_dim_red_mode)
+        X = ppca.fit_transform(class_map, self.verbose, save=save_projections)
+        self.ppca = ppca
+        self._variance = ppca.variance
+        self._coordinate_fit = (r_cover, partunity_fn, cocycle_matrix) if save_projections else None
         return X
+
+    def transform(self, X, *, distance_matrix=False):
+        """Evaluate the last projective map. It must have saved its projections.
+
+        X contains M query points with the same dimension as the training data.
+        With distance_matrix=True, X has shape (n_landmarks, M) in landmark_indices
+        order. Fits from distance matrices require this format.
+
+        Return an array of shape (M, proj_dim + 1).
+        Raise ValueError if a query lies outside the open landmark balls.
+        """
+        if self._coordinate_fit is None:
+            raise ValueError("Call get_coordinates with save_projections=True before transform")
+        r_cover, partunity_fn, cocycle_matrix = self._coordinate_fit
+        varphi, ball_indx = self._query_partition(X, distance_matrix, r_cover, partunity_fn)
+        return self.ppca.transform(self._class_map(varphi, ball_indx, cocycle_matrix))
+
+    @staticmethod
+    def _class_map(varphi, ball_indx, cocycle_matrix):
+        return np.sqrt(varphi.T) * cocycle_matrix[ball_indx]

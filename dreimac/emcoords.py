@@ -4,7 +4,7 @@ A superclass for shared code across all different types of coordinates
 from numbers import Integral
 
 import numpy as np
-from scipy.sparse.linalg import lsqr
+from scipy.spatial.distance import cdist
 import time
 from .utils import CohomologyUtils, PartUnity
 from ripser import ripser
@@ -69,6 +69,7 @@ class EMCoords(object):
         self.dgms_ = self._dgms
         self._idx_land = res["idx_perm"]
         self._n_landmarks = len(self._idx_land)
+        self._landmark_points = None if distance_matrix else X[self._idx_land]
         #self.dist_land_data_ = res["dperm2all"]
         if distance_matrix is False:
             self._dist_land_data = res["dperm2all"]
@@ -167,6 +168,27 @@ class EMCoords(object):
 
         return self._r_cover, self._rips_threshold
 
+    @property
+    def landmark_indices(self):
+        """The training indices of the landmarks, in landmark order."""
+        return self._idx_land.copy()
+
+    def _query_partition(self, X, distance_matrix, r_cover, partunity_fn):
+        X = np.asarray(X, dtype=float)
+        if distance_matrix:
+            if X.ndim != 2 or X.shape[0] != self._n_landmarks:
+                raise ValueError(f"Expected a distance matrix with {self._n_landmarks} landmark rows")
+            distances = X
+        else:
+            if self._landmark_points is None:
+                raise ValueError("Use distance_matrix=True after fitting from a distance matrix")
+            if X.ndim != 2 or X.shape[1] != self._landmark_points.shape[1]:
+                raise ValueError("Query points must have the same dimension as the training points")
+            distances = cdist(self._landmark_points, X)
+        if np.isnan(distances).any() or np.any(distances < 0):
+            raise ValueError("Query distances must be nonnegative and cannot be NaN")
+        return self._covering_partition(distances, r_cover, partunity_fn, strict=True)
+
     def get_covering_partition(self, r_cover, partunity_fn):
         """
         Create the open covering U = {U_1,..., U_{s+1}} and partition of unity
@@ -185,9 +207,14 @@ class EMCoords(object):
         ball_indx: ndarray(n_data, dtype=int)
             The index of the first open set each data point belongs to
         """
-        dist_land_data = self._dist_land_data
+        return self._covering_partition(self._dist_land_data, r_cover, partunity_fn)
+
+    @staticmethod
+    def _covering_partition(dist_land_data, r_cover, partunity_fn, *, strict=False):
         U = dist_land_data < r_cover
         covered = U.any(axis=0)
+        if strict and not covered.all():
+            raise ValueError("Query points are not covered by the open landmark balls")
         if partunity_fn is PartUnity.exp:
             log_phi = np.full(dist_land_data.shape, -np.inf)
             log_phi[U] = PartUnity._exp_log_weight(dist_land_data[U], r_cover)
@@ -202,7 +229,10 @@ class EMCoords(object):
         if not covered.all():
             warnings.warn(f"There are {(~covered).sum()} point not covered by a landmark")
         if np.any(covered & (denom == 0)):
-            warnings.warn("The partition of unity has zero total weight at covered points")
+            message = "The partition of unity has zero total weight at covered points"
+            if strict:
+                raise ValueError(message)
+            warnings.warn(message)
         denom[denom == 0] = np.nan
         varphi = phi / denom[None, :]
         # To each data point, associate the index of the first open set it belongs to

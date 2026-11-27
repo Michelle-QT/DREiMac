@@ -36,6 +36,7 @@ class ToroidalCoords(EMCoords):
         self, X, n_landmarks, distance_matrix=False, prime=41, maxdim=1, verbose=False
     ):
         EMCoords.__init__(self, X, n_landmarks, distance_matrix, prime, maxdim, verbose)
+        self._coordinate_fit = None
         simplicial_complex_dimension = 2
         self._cns_lookup_table = combinatorial_number_system_table(
             n_landmarks, simplicial_complex_dimension
@@ -193,20 +194,7 @@ class ToroidalCoords(EMCoords):
         ]
         harm_reps, _ = zip(*harm_reps_and_integrals)
 
-        # compute circular coordinates on data points
-        circ_coords = [
-            _sparse_integrate(
-                harm_rep,
-                integral,
-                varphi,
-                ball_indx,
-                dist_land_land,
-                rips_threshold,
-                self._cns_lookup_table,
-            )
-            for harm_rep, integral in harm_reps_and_integrals
-        ]
-
+        change_basis = None
         # if more than one cohomology class was selected
         if len(integer_cocycles) > 1:
             # compute gram matrix with inner products between harmonic representative cocycles
@@ -215,19 +203,54 @@ class ToroidalCoords(EMCoords):
                 raise ValueError("The selected classes have dependent harmonic representatives")
             gram_mat = _gram_matrix(harm_reps, inner_product_matrix)
 
-            # perform lattice reduction on the compute circular coordinates
-            # using the gram matrix of the harmonic representative cocycles
-            (
-                circ_coords,
-                change_basis,
-                decorrelated_vectors,
-            ) = _reduce_circular_coordinates(circ_coords, gram_mat)
-
+            decorrelated_vectors, change_basis = _lll(np.linalg.cholesky(gram_mat).T)
+            change_basis = change_basis.T
             self._original_gram_matrix = gram_mat
             self._gram_matrix = decorrelated_vectors.T @ decorrelated_vectors
             self._change_basis = change_basis
 
-        return circ_coords
+        coordinates = self._evaluate_coordinates(
+            varphi, ball_indx, rips_threshold, harm_reps_and_integrals, change_basis
+        )
+        self._coordinate_fit = (
+            r_cover, partunity_fn, rips_threshold, harm_reps_and_integrals, change_basis
+        )
+        return coordinates
+
+    def transform(self, X, *, distance_matrix=False):
+        """Evaluate the toroidal map fitted by the last call to get_coordinates.
+
+        X contains M query points with the same dimension as the training data.
+        With distance_matrix=True, X has shape (n_landmarks, M) in landmark_indices
+        order. Fits from distance matrices require this format.
+
+        Return one length-M array per selected class, in the fitted basis.
+        Raise ValueError if there is no fit or a query lies outside the open landmark balls.
+        """
+        if self._coordinate_fit is None:
+            raise ValueError("Call get_coordinates before transform")
+        r_cover, partunity_fn, rips_threshold, representatives, change_basis = self._coordinate_fit
+        varphi, ball_indx = self._query_partition(X, distance_matrix, r_cover, partunity_fn)
+        return self._evaluate_coordinates(
+            varphi, ball_indx, rips_threshold, representatives, change_basis
+        )
+
+    def _evaluate_coordinates(self, varphi, ball_indx, rips_threshold, representatives, change_basis):
+        coordinates = [
+            _sparse_integrate(
+                harm_rep,
+                integral,
+                varphi,
+                ball_indx,
+                self._dist_land_land,
+                rips_threshold,
+                self._cns_lookup_table,
+            )
+            for harm_rep, integral in representatives
+        ]
+        if change_basis is not None:
+            return CircleMapUtils.linear_combination(np.array(coordinates), change_basis)
+        return coordinates
 
 
 def _integrate_harmonic_representative(cocycle, boundary_matrix, sqrt_inner_product):
@@ -363,17 +386,6 @@ def _is_one_cocycle(
                                 dist_mat[i, k],
                             )
     return is_cocycle, first_failure
-
-
-# improve circular coordinates with lattice reduction
-def _reduce_circular_coordinates(circ_coords, gram_matrix):
-    lattice_red_input = np.linalg.cholesky(gram_matrix)
-    decorrelated_vectors, change_basis = _lll(lattice_red_input.T)
-    change_basis = change_basis.T
-    new_circ_coords = CircleMapUtils.linear_combination(
-        np.array(circ_coords), change_basis
-    )
-    return new_circ_coords, change_basis, decorrelated_vectors
 
 
 def _gram_matrix(vectors, inner_product):
