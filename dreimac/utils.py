@@ -6,6 +6,8 @@ Purpose: To provide a number of utility functions, including
 - Some relevant geometric examples for tests
 """
 import time
+from numbers import Integral
+
 import numpy as np
 import scipy.sparse as sparse
 from scipy.spatial import KDTree
@@ -729,16 +731,27 @@ class PPCA:
 
         self.variance = None
     
+    @staticmethod
+    def _basis(X):
+        try:
+            _, basis = np.linalg.eigh(X @ X.conj().T)
+            return basis[:, ::-1]
+        except np.linalg.LinAlgError:
+            return np.eye(X.shape[0])
+
+    @staticmethod
+    def _project(X, basis):
+        projected = basis.conj().T @ X
+        norms = np.linalg.norm(projected, axis=0)
+        tolerance = np.finfo(norms.dtype).eps * X.shape[0] * np.linalg.norm(X, axis=0)
+        undefined = np.flatnonzero(norms <= tolerance)
+        if undefined.size:
+            raise ValueError(f"Projective coordinates are undefined for samples {undefined.tolist()}")
+        return projected / norms
+
     def _one_step_linear_reduction(self, X, dims_to_keep):
-            try:
-                _, U = np.linalg.eigh(X.dot(np.conjugate(X).T))
-                U = np.fliplr(U)
-            except:
-                U = np.eye(X.shape[0])
-            U = U[:, :dims_to_keep]
-            Y = (np.conjugate(U).T).dot(X)
-            X = Y / np.linalg.norm(Y, axis=0)[None, :]
-            return X, U
+        basis = self._basis(X)[:, :dims_to_keep]
+        return self._project(X, basis), basis
 
     def fit_transform(self, class_map, verbose=False, save=False):
         '''
@@ -749,19 +762,28 @@ class PPCA:
             d different classes are the coordinates
         verbose : boolean
             Whether to print information during iterations
+        save : boolean
+            Whether to save the projection for transform.
         '''
         mode = self.projective_dim_red_mode
         X = class_map.T
         n_dim = class_map.shape[1]
-        projections = number_of_simplices_of_dimension
+        self.projections = None
+        self.variance = None
+        if not isinstance(self.n_components, Integral) or not 0 <= self.n_components < n_dim:
+            raise ValueError(f"The projective dimension must be an integer between 0 and {n_dim - 1}")
 
-        if mode == "direct":
-            XRet, self.projections = self._fit_direct(X, n_dim, verbose, save=save)
-        elif mode == "exponential":
-            XRet, self.projections = self._fit_exponential(X, n_dim, verbose, save=save)
-        elif mode == 'one-by-one':
-            XRet, self.projections = self._fit_one_by_one(X, n_dim, verbose, save=save)  
-        return XRet.T
+        if mode == "one-by-one":
+            coordinates, projections = self._fit_one_by_one(X, n_dim, verbose, save=save)
+        elif self.n_components + 1 == n_dim:
+            coordinates, projections = X, []
+        elif mode == "direct":
+            coordinates, projections = self._fit_direct(X, n_dim, verbose, save=save)
+        else:
+            coordinates, projections = self._fit_exponential(X, n_dim, verbose, save=save)
+        if save:
+            self.projections = projections
+        return coordinates.T
     
     def _fit_direct(self, X, n_dim, verbose, save=False):
         ''' Directly fit a projective subspace
@@ -798,53 +820,42 @@ class PPCA:
         return XRet, projections
     
     def _fit_one_by_one(self, X, n_dim, verbose, save=False):
-        proj_dim = self.n_components
-        XRet = None
-        variance = np.zeros(X.shape[0] - 1)
+        dims_to_keep = self.n_components + 1
+        coordinates = X
+        variance = np.full(n_dim - 1, np.nan)
         projections = []
-        
-        tic = time.time()
-        # Projective dimensionality reduction : Main Loop
-        for i in range(n_dim - 1):
-            if i == n_dim - proj_dim - 1:
-                XRet = X
-            
-            try:
-                _, U = np.linalg.eigh(X.dot(np.conjugate(X).T))
-                U = np.fliplr(U)
-                # U, _, _ = np.linalg.svd(X)
-            except:
-                U = np.eye(X.shape[0])
-            
-            variance[-i - 1] = np.mean(
-                (np.pi / 2 - np.real(np.arccos(np.abs(U[:, -1][None, :].dot(X)))))
-                ** 2
-            )
-            
-            U = U[:,0:-1]
 
-            if save:
-                projections.append(U)
-            
-            Y = (np.conjugate(U).T).dot(X)
-            X = Y / np.linalg.norm(Y, axis=0)[None, :]
-        
+        tic = time.time()
+        for retained in range(n_dim - 1, 0, -1):
+            basis = self._basis(X)
+            discarded = np.abs(basis[:, -1].conj() @ X)
+            variance[retained - 1] = np.mean(np.arcsin(np.clip(discarded, 0, 1)) ** 2)
+            basis = basis[:, :-1]
+            try:
+                X = self._project(X, basis)
+            except ValueError:
+                if retained >= dims_to_keep:
+                    raise
+                break
+            if retained >= dims_to_keep:
+                coordinates = X
+                if save:
+                    projections.append(basis)
+
         self.variance = variance
         if verbose:
             print("Elapsed time ppca: %.3g" % (time.time() - tic))
 
-        return XRet, projections
-
+        return coordinates, projections
 
     def transform(self, class_map):
-        '''Project down to fitted projective subspace'''
-        if len(self.projections) == 0:
-            raise ValueError("Projection list empty, please fit and save first!")
+        """Return sample-major coordinates from a fitted, saved projection."""
+        if self.projections is None:
+            raise ValueError("Call fit_transform with save=True before transform")
         X = class_map.T
-        for U in self.projections:
-            Y = (np.conjugate(U).T).dot(X)
-            X = Y / np.linalg.norm(Y, axis=0)[None, :]
-        return X
+        for basis in self.projections:
+            X = self._project(X, basis)
+        return X.T
 
 
 class EquivariantPCA:
@@ -869,8 +880,10 @@ class EquivariantPCA:
 
         Returns
         -------
-        {'variance': ndarray(N-1)
-            The variance captured by each dimension
+        {'variance': ndarray(d-1)
+            The variance captured by each dimension. In one-by-one mode,
+            uncomputed variances below the target are NaN if a further projection
+            is undefined.
         'X': ndarray(N, proj_dim+1)
             The projective coordinates
         }
@@ -882,66 +895,12 @@ class EquivariantPCA:
                 % (class_map.shape[0], class_map.shape[1], proj_dim)
             )
 
-        assert projective_dim_red_mode in ["direct", "exponential", "one-by-one"]
-
-        X = class_map.T
-        variance = np.zeros(X.shape[0] - 1)
-        n_dim = class_map.shape[1]
-
-        def _one_step_linear_reduction(X, dims_to_keep):
-            try:
-                _, U = np.linalg.eigh(X.dot(np.conjugate(X).T))
-                U = np.fliplr(U)
-            except:
-                U = np.eye(X.shape[0])
-            Y = (np.conjugate(U).T).dot(X)
-            Y = Y[:dims_to_keep, :]
-            X = Y / np.linalg.norm(Y, axis=0)[None, :]
-            return X
-
-        total_dims_to_keep = proj_dim + 1
-
-        mode = projective_dim_red_mode
-        if mode == "direct":
-            XRet = _one_step_linear_reduction(X, total_dims_to_keep)
-        elif mode == "exponential":
-            to_keep_this_iter = (n_dim - total_dims_to_keep) // 2
-            while to_keep_this_iter > 0:
-                X = _one_step_linear_reduction(
-                    X, total_dims_to_keep + to_keep_this_iter
-                )
-                to_keep_this_iter = to_keep_this_iter // 2
-            if X.shape[0] > total_dims_to_keep:
-                X = _one_step_linear_reduction(X, total_dims_to_keep)
-            XRet = X
-
-        elif mode == "one-by-one":
-            tic = time.time()
-            # Projective dimensionality reduction : Main Loop
-            XRet = None
-            for i in range(n_dim - 1):
-                if i == n_dim - proj_dim - 1:
-                    XRet = X
-                try:
-                    _, U = np.linalg.eigh(X.dot(np.conjugate(X).T))
-                    U = np.fliplr(U)
-                    # U, _, _ = np.linalg.svd(X)
-                except:
-                    U = np.eye(X.shape[0])
-                variance[-i - 1] = np.mean(
-                    (np.pi / 2 - np.real(np.arccos(np.abs(U[:, -1][None, :].dot(X)))))
-                    ** 2
-                )
-                Y = (np.conjugate(U).T).dot(X)
-                # y = np.array(Y[-1, :])
-                Y = Y[0:-1, :]
-                # X = Y / np.sqrt(1 - np.abs(y) ** 2)[None, :]
-                X = Y / np.linalg.norm(Y, axis=0)[None, :]
-            if verbose:
-                print("Elapsed time ppca: %.3g" % (time.time() - tic))
-
-        # Return the variance and the projective coordinates
-        return {"variance": variance, "X": XRet.T}
+        model = PPCA(proj_dim, projective_dim_red_mode)
+        coordinates = model.fit_transform(class_map, verbose=verbose)
+        variance = model.variance
+        if variance is None:
+            variance = np.zeros(class_map.shape[1] - 1)
+        return {"variance": variance, "X": coordinates}
 
 
 class GeometryExamples:
