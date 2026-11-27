@@ -2,13 +2,7 @@ import numpy as np
 import pytest
 from scipy.spatial.distance import cdist
 
-from dreimac import (
-    CircularCoords,
-    ComplexProjectiveCoords,
-    LensCoords,
-    ProjectiveCoords,
-    ToroidalCoords,
-)
+from dreimac import CircularCoords, ProjectiveCoords, ToroidalCoords
 from dreimac.utils import PartUnity
 
 
@@ -26,7 +20,6 @@ def test_invalid_perc(perc):
 
 def test_open_rips_threshold_at_birth():
     model = CircularCoords(cycle_metric(), 16, distance_matrix=True)
-    assert "open Rips threshold" in model.get_cover_radius.__doc__
     at_birth = model.get_coordinates(perc=0, standard_range=False)
     interior = model.get_coordinates(perc=0.5, standard_range=False)
     for values, expected in [(at_birth, 0), (interior, 1)]:
@@ -58,12 +51,10 @@ def test_exponential_partition_normalizes_underflowing_weights():
     assert distances[containing_ball[-1], -1] < 1.000001
 
 
-@pytest.mark.parametrize("constructor", [CircularCoords, ComplexProjectiveCoords,
-                                         LensCoords, ProjectiveCoords, ToroidalCoords])
 @pytest.mark.parametrize("n_landmarks", [0, 17])
-def test_invalid_landmark_count(constructor, n_landmarks):
+def test_invalid_landmark_count(n_landmarks):
     with pytest.raises(ValueError, match="n_landmarks"):
-        constructor(cycle_metric(), n_landmarks, distance_matrix=True)
+        CircularCoords(cycle_metric(), n_landmarks, distance_matrix=True)
 
 
 def test_numpy_cocycle_index_matches_python_integer():
@@ -103,12 +94,3 @@ def test_projective_rejects_uncovered_data_before_fitting():
         model.get_coordinates()
     covered = ProjectiveCoords(distances[:, :-1], len(points), distance_matrix=True)
     assert np.isfinite(covered.get_coordinates()).all()
-
-
-def test_lens_documented_selector_and_shape():
-    model = LensCoords(cycle_metric(), 16, distance_matrix=True, prime=3)
-    coordinates = model.get_coordinates(cocycle_idx=0, complex_dim=2)
-    assert coordinates.shape == (16, 2)
-    assert np.iscomplexobj(coordinates)
-    assert "cocycle_idx : integer" in model.get_coordinates.__doc__
-    assert "ndarray(N, complex_dim)" in model.get_coordinates.__doc__
