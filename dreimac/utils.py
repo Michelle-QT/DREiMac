@@ -757,8 +757,7 @@ class PPCA:
     def _project(X, basis):
         projected = basis.conj().T @ X
         norms = np.linalg.norm(projected, axis=0)
-        tolerance = np.finfo(norms.dtype).eps * X.shape[0] * np.linalg.norm(X, axis=0)
-        undefined = np.flatnonzero(norms <= tolerance)
+        undefined = np.flatnonzero(norms == 0)
         if undefined.size:
             raise ValueError(f"Projective coordinates are undefined for samples {undefined.tolist()}")
         return projected / norms
@@ -789,26 +788,15 @@ class PPCA:
 
         if mode == "one-by-one":
             coordinates, projections = self._fit_one_by_one(X, n_dim, verbose, save=save)
-        elif self.n_components + 1 == n_dim:
-            coordinates, projections = X, []
         elif mode == "direct":
-            coordinates, projections = self._fit_direct(X, n_dim, verbose, save=save)
+            coordinates, basis = self._one_step_linear_reduction(X, self.n_components + 1)
+            projections = [basis]
         else:
             coordinates, projections = self._fit_exponential(X, n_dim, verbose, save=save)
         if save:
             self.projections = projections
         return coordinates.T
     
-    def _fit_direct(self, X, n_dim, verbose, save=False):
-        ''' Directly fit a projective subspace
-        '''
-        projections = []
-        total_dims_to_keep = self.n_components + 1
-        XRet, U = self._one_step_linear_reduction(X, total_dims_to_keep)
-        if save:
-            projections.append(U)
-        return XRet, projections
-
     def _fit_exponential(self, X, n_dim, verbose, save=False):
         ''' Reduce half the dimensions
         '''
