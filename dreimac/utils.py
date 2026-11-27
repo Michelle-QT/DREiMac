@@ -11,6 +11,7 @@ from numbers import Integral
 import numpy as np
 import scipy.sparse as sparse
 from scipy.spatial import KDTree
+from scipy.spatial.distance import cdist
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import shortest_path
 from numba import jit
@@ -47,9 +48,7 @@ class GeometryUtils:
             An MxN Euclidean cross-similarity matrix
 
         """
-        C = np.sum(X**2, 1)[:, None] + np.sum(Y**2, 1)[None, :] - 2 * X.dot(Y.T)
-        C[C < 0] = 0
-        return np.sqrt(C)
+        return cdist(X, Y, metric="euclidean")
 
     @staticmethod
     def get_csm_projarc(X, Y):
