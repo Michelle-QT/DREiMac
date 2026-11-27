@@ -219,12 +219,16 @@ class PlotUtils:
             Opacity of the mesh. Must be between 0 and 1.
 
         ax : matplotlib axes, optional
-            If given, plot on those axes, otherwise plot
-            on current axes by calling gca()
+            Use these axes. If omitted, use the current 3D axes or create them.
 
         """
 
-        ax = ax or plt.gca()
+        if ax is None:
+            figure = plt.gcf()
+            if figure.axes and figure.gca().name == "3d":
+                ax = figure.gca()
+            else:
+                ax = figure.add_subplot(projection="3d")
         u, v = np.mgrid[0 : 2 * np.pi : n_meridians * 1j, 0 : np.pi : n_parallels * 1j]
         x = np.cos(u) * np.sin(v)
         y = np.sin(u) * np.sin(v)
@@ -356,8 +360,8 @@ class PlotUtils:
             3D subplotting axis
         S : ndarray (N, 3)
             An Nx3 array of N points to plot on RP3
-        f : ndarray (N) or ndarray (N, 3)
-            A function with which to color the points, or a list of colors
+        f : ndarray (N,), (N, 3), or (N, 4)
+            Scalar values to map to colors, or explicit RGB or RGBA colors.
         draw_sphere : boolean
             Whether to draw the 2-sphere
 
@@ -366,15 +370,9 @@ class PlotUtils:
             warnings.warn(
                 "Plotting stereographic RP3 projection, but points are not 4 dimensional"
             )
-        if f.size > S.shape[0]:
-            ax.scatter(S[:, 0], S[:, 1], S[:, 2], c=f, cmap="afmhot")
-        else:
-            c = plt.get_cmap("afmhot")
-            C = f - np.min(f)
-            C = C / np.max(C)
-            C = c(np.array(np.round(C * 255), dtype=np.int32))
-            C = C[:, 0:3]
-            ax.scatter(S[:, 0], S[:, 1], S[:, 2], c=C, cmap="afmhot")
+        colors = np.asarray(f)
+        colormap = {} if colors.ndim == 2 and colors.shape[1] in (3, 4) else {"cmap": "afmhot"}
+        ax.scatter(S[:, 0], S[:, 1], S[:, 2], c=colors, **colormap)
         if draw_sphere:
             u, v = np.mgrid[0 : 2 * np.pi : 20j, 0 : np.pi : 20j]
             ax.set_aspect("equal")
