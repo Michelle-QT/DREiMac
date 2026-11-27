@@ -38,3 +38,16 @@ def test_geodesic_distance_columns_match_a_permutation(duplicate_points):
     distances, permutation = GeometryUtils.landmark_geodesic_distance(duplicate_points, 3, 3)
     np.testing.assert_array_equal(np.sort(permutation), [0, 1, 2])
     np.testing.assert_array_equal(distances, GeometryUtils.get_ssm(duplicate_points[permutation]))
+
+
+@pytest.mark.parametrize("source,target", [([0, 0, -1.0], None), ([1, -2, 3.0], [-1, 2, -3.0])])
+def test_antipodal_rotation_preserves_orientation(source, target):
+    source = np.array(source)
+    if target is None:
+        rotation = ProjectiveMapUtils.rotmat(source)
+        target = -source
+    else:
+        rotation = ProjectiveMapUtils.rotmat(source, np.array(target))
+    np.testing.assert_allclose(rotation @ source, target, atol=1e-12)
+    np.testing.assert_allclose(rotation.T @ rotation, np.eye(3), atol=1e-12)
+    assert np.linalg.det(rotation) == pytest.approx(1)

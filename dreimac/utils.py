@@ -1670,15 +1670,21 @@ class ProjectiveMapUtils:
             b[-1] = 1
         b = b / np.sqrt(np.sum(b**2))
 
-        c = a - np.sum(b * a) * b
-        # If a numerically coincides with b, don't rotate at all
-        if np.sqrt(np.sum(c**2)) < 1e-15:
-            return np.eye(d)
-
-        # Otherwise, compute rotation matrix
-        c = c / np.sqrt(np.sum(c**2))
-        lam = np.sum(b * a)
-        beta = np.sqrt(1 - np.abs(lam) ** 2)
+        lam = np.clip(np.dot(b, a), -1, 1)
+        c = a - lam * b
+        beta = np.linalg.norm(c)
+        if beta < 1e-15:
+            if lam >= 0:
+                return np.eye(d)
+            if d == 1:
+                raise ValueError("No one-dimensional rotation maps antipodal vectors")
+            axis = np.zeros(d)
+            axis[np.argmin(np.abs(b))] = 1
+            c = axis - np.dot(axis, b) * b
+            c /= np.linalg.norm(c)
+            lam, beta = -1, 0
+        else:
+            c /= beta
         rot = (
             np.eye(d)
             - (1 - lam) * (c[:, None].dot(c[None, :]))
