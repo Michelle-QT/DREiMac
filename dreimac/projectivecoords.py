@@ -75,6 +75,11 @@ class ProjectiveCoords(EMCoords):
         ndarray(N, proj_dim+1)
             The projective coordinates
 
+        Raises
+        ------
+        ValueError
+            If the open landmark balls at the selected radius do not cover the data.
+
         """
 
         n_landmarks = self._n_landmarks
@@ -88,6 +93,12 @@ class ProjectiveCoords(EMCoords):
             self, perc, cohomdeath_rips, cohombirth_rips, standard_range
         )
 
+        if self._coverage >= r_cover:
+            raise ValueError(
+                f"The open landmark balls do not cover all samples at radius {r_cover:g}. "
+                f"The radius must exceed {self._coverage:g}. "
+                "Increase perc or use more landmarks."
+            )
         varphi, ball_indx = EMCoords.get_covering_partition(self, r_cover, partunity_fn)
 
         root_of_unity = -1

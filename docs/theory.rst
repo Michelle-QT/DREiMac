@@ -66,11 +66,17 @@ The space :math:`L^{\alpha}` is the :math:`\alpha`-thickening of :math:`L` in :m
 
 The number :math:`\alpha` is computed using the parameter :code:`perc` and the birth and death of the persistent cohomology class :math:`\eta` as follows: if the parameter :code:`standard_range` is :code:`True`, then
 
-.. math:: \alpha = (1 - \rho)\cdot \max\{d_H^M(L,X), 2 \cdot birth(\eta)\} + \rho \cdot death(\eta),
+.. math:: 2\alpha = (1 - \rho)\cdot 2\,birth(\eta) + \rho \cdot death(\eta),
 
-where :math:`\rho =` :code:`perc`. If :code:`standard_range` is :code:`False`, then
+where :math:`\rho =` :code:`perc` is in :math:`[0,1]`.
+If :code:`standard_range` is :code:`False`, then
 
-.. math:: \alpha = (1 - \rho)\cdot \max\{d_H^M(L,X), birth(\eta)\} + \rho \cdot death(\eta).
+.. math:: 2\alpha = (1 - \rho)\cdot birth(\eta) + \rho \cdot death(\eta).
+
+The open Rips threshold is :math:`2\alpha`. Edges with length equal to the threshold are excluded.
+At :code:`perc=0` with :code:`standard_range=False`, this can exclude the edges that create the class.
+To cover every sample with open balls, :math:`\alpha` must strictly exceed :math:`d_H^M(L,X)`.
+Real projective coordinates raise a :code:`ValueError` if this condition fails.
 
 In the case of the toroidal coordinates algorithm, one replaces :math:`birth(\eta)` with :math:`\max\{birth(\eta_i)\}` and :math:`death(\eta)` with :math:`\min\{death(\eta_i)\}`.
 

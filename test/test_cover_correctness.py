@@ -91,3 +91,15 @@ def test_no_persistent_classes():
     model = CircularCoords(np.array([[0.0]]), 1, distance_matrix=True)
     with pytest.raises(ValueError, match="no persistent cohomology classes"):
         model.get_coordinates()
+
+
+def test_projective_rejects_uncovered_data_before_fitting():
+    angles = np.arange(16) * 2 * np.pi / 16
+    points = np.column_stack((np.cos(angles), np.sin(angles)))
+    data = np.vstack((points, [3.0, 0.0]))
+    distances = cdist(points, data)
+    model = ProjectiveCoords(distances, len(points), distance_matrix=True)
+    with pytest.raises(ValueError, match="open landmark balls do not cover"):
+        model.get_coordinates()
+    covered = ProjectiveCoords(distances[:, :-1], len(points), distance_matrix=True)
+    assert np.isfinite(covered.get_coordinates()).all()
