@@ -40,6 +40,19 @@ def test_geodesic_distance_columns_match_a_permutation(duplicate_points):
     np.testing.assert_array_equal(distances, GeometryUtils.get_ssm(duplicate_points[permutation]))
 
 
+def test_geodesic_distance_agrees_with_precomputed_distances():
+    points = np.array([[0.0, 0.0], [1.0, 0.0], [1.0, 2.0]])
+    geodesic = GeometryUtils.landmark_geodesic_distance
+    point_distances, point_order = geodesic(points, 2, 2)
+    matrix_distances, matrix_order = geodesic(
+        GeometryUtils.get_ssm(points), 2, 2, distance_matrix=True
+    )
+    np.testing.assert_array_equal(matrix_order, point_order)
+    np.testing.assert_array_equal(matrix_distances, point_distances)
+    np.testing.assert_array_equal(matrix_order, [0, 2, 1])
+    np.testing.assert_array_equal(matrix_distances, [[0, 3, 1], [3, 0, 2]])
+
+
 @pytest.mark.parametrize("source,use_default", [
     (np.array([0, 0, -1.0]), True),
     (np.array([1, -2, 3.0]), False),

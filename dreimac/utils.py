@@ -204,20 +204,21 @@ class GeometryUtils:
         return {"perm": perm, "lambdas": lambdas, "DLandmarks": DLandmarks}
 
     @staticmethod
-    def landmark_geodesic_distance(X, n_landmarks, n_neighbors):
+    def landmark_geodesic_distance(X, n_landmarks, n_neighbors, *, distance_matrix=False):
         """
-        Get a minmax sample of Euclidean point cloud using an approximation of the geodesic distance.
-        Return the geodesic distance from the sample (landmarks) to the rest of the points.
+        Sample landmarks using shortest paths in a nearest-neighbor graph.
+        Return shortest-path distances from the landmarks to all points.
 
         Parameters
         ----------
-        X : ndarray(n,d)
-            Point cloud of n points in d-dimensional Euclidean space.
+        X : ndarray(n,d) or ndarray(n,n)
+            A Euclidean point cloud or a symmetric matrix of pairwise distances.
         n_landmarks : int
             How many landmarks to sample.
         n_neighbors : int
-            How many neighbors to use to compute the nearest neighbors graph used to approximate
-            the geodesic distance.
+            Number of neighbors per point, including the point itself when distances have no ties.
+        distance_matrix : bool
+            If True, treat X as a precomputed distance matrix.
 
         Return
         ------
@@ -235,17 +236,20 @@ class GeometryUtils:
         n_points = X.shape[0]
         if not 1 <= n_landmarks <= n_points:
             raise ValueError(f"The landmark count must be between 1 and {n_points}")
-        assert n_neighbors <= n_points
+        if not isinstance(n_neighbors, Integral) or not 1 <= n_neighbors <= n_points:
+            raise ValueError(f"The neighbor count must be an integer between 1 and {n_points}")
 
-        spatial_tree = KDTree(X)
-        distances_nn, indices_nn = spatial_tree.query(X, k=n_neighbors)
-        # https://github.com/scikit-learn/scikit-learn/blob/364c77e047ca08a95862becf40a04fe9d4cd2c98/sklearn/neighbors/_base.py#L997
-        n_queries = X.shape[0]
-        n_nonzero = n_queries * n_neighbors
-        indptr = np.arange(0, n_nonzero + 1, n_neighbors)
+        if distance_matrix:
+            if X.shape != (n_points, n_points):
+                raise ValueError("X must be a square distance matrix")
+            indices_nn = np.argpartition(X, n_neighbors - 1, axis=1)[:, :n_neighbors]
+            distances_nn = np.take_along_axis(X, indices_nn, axis=1)
+        else:
+            distances_nn, indices_nn = KDTree(X).query(X, k=n_neighbors)
+        indptr = np.arange(n_points + 1) * n_neighbors
         kneighbors_graph = csr_matrix(
             (distances_nn.ravel(), indices_nn.ravel(), indptr),
-            shape=(n_queries, n_queries),
+            shape=(n_points, n_points),
         )
 
         # furthest point sampling
