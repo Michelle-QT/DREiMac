@@ -371,8 +371,14 @@ class PlotUtils:
                 "Plotting stereographic RP3 projection, but points are not 4 dimensional"
             )
         colors = np.asarray(f)
-        colormap = {} if colors.ndim == 2 and colors.shape[1] in (3, 4) else {"cmap": "afmhot"}
-        ax.scatter(S[:, 0], S[:, 1], S[:, 2], c=colors, **colormap)
+        if colors.size and not (colors.ndim == 2 and colors.shape[1] in (3, 4)):
+            colors = colors.ravel() - np.min(colors)
+            span = np.max(colors)
+            if span != 0:
+                colors = colors / span
+            bins = np.rint(colors * 255).astype(int)
+            colors = plt.get_cmap("afmhot")(bins)[:, :3]
+        ax.scatter(S[:, 0], S[:, 1], S[:, 2], c=colors)
         if draw_sphere:
             u, v = np.mgrid[0 : 2 * np.pi : 20j, 0 : np.pi : 20j]
             ax.set_aspect("equal")

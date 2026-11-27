@@ -25,18 +25,17 @@ def test_sphere_mesh_creates_3d_axes_by_default(figure):
     assert any(isinstance(item, Line3DCollection) for item in ax.collections)
 
 
-def test_stereographic_plot_maps_constant_scalar_colors_without_warnings(figure):
+@pytest.mark.parametrize("colors,bins", [([0.5] * 3, [0] * 3), ([0, 0.1, 1], [0, 26, 255])])
+def test_stereographic_plot_maps_scalar_colors_to_rounded_bins(figure, colors, bins):
     ax = figure.add_subplot(projection="3d")
     points = np.eye(3)
-    colors = np.full(3, 0.5)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         PlotUtils.plot_rp3_stereo(ax, points, colors)
         figure.canvas.draw()
-    collection = ax.collections[0]
-    np.testing.assert_array_equal(collection.get_array(), colors)
-    expected = plt.get_cmap("afmhot")(0.0)[:3]
-    np.testing.assert_allclose(collection.get_facecolors()[:, :3], np.tile(expected, (3, 1)))
+    expected = plt.get_cmap("afmhot")(bins)[:, :3]
+    actual = ax.collections[0].get_facecolors()[:, :3]
+    np.testing.assert_allclose(actual[np.argsort(actual[:, 0])], expected)
 
 
 def test_stereographic_plot_uses_explicit_rgba_without_colormap_warnings(figure):
