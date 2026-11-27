@@ -55,8 +55,8 @@ class LensCoords(EMCoords):
         ----------
         perc : float
             Percent coverage. Must be between 0 and 1.
-        cocycle_idx : list
-            Add the cocycles together, sorted from most to least persistent.
+        cocycle_idx : integer
+            Index of the persistent cohomology class, ordered from most to least persistent.
         complex_dim : integer
             Describes the dimension of the lens space. The lens space is obtained by
             taking a quotient of the unit sphere inside the complex plane to the power
@@ -73,8 +73,8 @@ class LensCoords(EMCoords):
 
         Returns
         -------
-        ndarray(N, complex_dim-1)
-            The lens coordinates
+        ndarray(N, complex_dim)
+            The complex lens coordinates
 
         """
 

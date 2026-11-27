@@ -103,3 +103,12 @@ def test_projective_rejects_uncovered_data_before_fitting():
         model.get_coordinates()
     covered = ProjectiveCoords(distances[:, :-1], len(points), distance_matrix=True)
     assert np.isfinite(covered.get_coordinates()).all()
+
+
+def test_lens_documented_selector_and_shape():
+    model = LensCoords(cycle_metric(), 16, distance_matrix=True, prime=3)
+    coordinates = model.get_coordinates(cocycle_idx=0, complex_dim=2)
+    assert coordinates.shape == (16, 2)
+    assert np.iscomplexobj(coordinates)
+    assert "cocycle_idx : integer" in model.get_coordinates.__doc__
+    assert "ndarray(N, complex_dim)" in model.get_coordinates.__doc__
