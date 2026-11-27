@@ -76,6 +76,10 @@ class ToroidalCoords(EMCoords):
 
         """
 
+        cocycle_idxs = tuple(cocycle_idxs)
+        if not cocycle_idxs:
+            raise ValueError("Select at least one cocycle index")
+
         # get representative cocycles and the intersection of their supports
         homological_dimension = 1
         cohomdeaths, cohombirths, cocycles = zip(

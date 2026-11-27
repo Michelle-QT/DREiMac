@@ -1,6 +1,8 @@
 """
 A superclass for shared code across all different types of coordinates
 """
+from numbers import Integral
+
 import numpy as np
 from scipy.sparse.linalg import lsqr
 import time
@@ -38,6 +40,8 @@ class EMCoords(object):
 
         """
         assert maxdim >= 1
+        if not isinstance(n_landmarks, Integral) or not 1 <= n_landmarks <= X.shape[0]:
+            raise ValueError(f"n_landmarks must be an integer between 1 and {X.shape[0]}")
         self.verbose = verbose
         self._X = X
         if verbose:
@@ -107,9 +111,14 @@ class EMCoords(object):
             The number of rows K is the number of simplices on which the cocycle is non-zero.
         """
 
-        assert isinstance(cohomology_class, int)
-
+        if not isinstance(cohomology_class, Integral):
+            raise TypeError("The cohomology class index must be an integer")
+        cohomology_class = int(cohomology_class)
         dgm = self._dgms[homological_dimension]
+        if len(dgm) == 0:
+            raise ValueError(f"There are no persistent cohomology classes in dimension {homological_dimension}")
+        if not 0 <= cohomology_class < len(dgm):
+            raise ValueError(f"The cohomology class index must be between 0 and {len(dgm) - 1}")
         cocycles = self._cocycles[homological_dimension]
         return (
             dgm[cohomology_class, 0],

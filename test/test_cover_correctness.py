@@ -56,3 +56,38 @@ def test_exponential_partition_normalizes_underflowing_weights():
     np.testing.assert_allclose(weights[:, -1], [0.5, 0.5])
     np.testing.assert_allclose(weights.sum(axis=0), 1)
     assert distances[containing_ball[-1], -1] < 1.000001
+
+
+@pytest.mark.parametrize("constructor", [CircularCoords, ComplexProjectiveCoords,
+                                         LensCoords, ProjectiveCoords, ToroidalCoords])
+@pytest.mark.parametrize("n_landmarks", [0, 17])
+def test_invalid_landmark_count(constructor, n_landmarks):
+    with pytest.raises(ValueError, match="n_landmarks"):
+        constructor(cycle_metric(), n_landmarks, distance_matrix=True)
+
+
+def test_numpy_cocycle_index_matches_python_integer():
+    model = CircularCoords(cycle_metric(), 16, distance_matrix=True)
+    np.testing.assert_allclose(
+        model.get_coordinates(cocycle_idx=np.int64(0)),
+        model.get_coordinates(cocycle_idx=0),
+    )
+
+
+@pytest.mark.parametrize("index", [-1, 1, 0.5])
+def test_invalid_cocycle_index(index):
+    model = CircularCoords(cycle_metric(), 16, distance_matrix=True)
+    with pytest.raises((ValueError, TypeError), match="cohomology class index"):
+        model.get_coordinates(cocycle_idx=index)
+
+
+def test_empty_cocycle_selection():
+    model = ToroidalCoords(cycle_metric(), 16, distance_matrix=True)
+    with pytest.raises(ValueError, match="at least one cocycle index"):
+        model.get_coordinates(cocycle_idxs=[])
+
+
+def test_no_persistent_classes():
+    model = CircularCoords(np.array([[0.0]]), 1, distance_matrix=True)
+    with pytest.raises(ValueError, match="no persistent cohomology classes"):
+        model.get_coordinates()
