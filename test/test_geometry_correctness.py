@@ -15,3 +15,26 @@ def test_euclidean_distances_survive_large_offsets(dtype, offset):
 @pytest.fixture
 def duplicate_points():
     return np.array([[0.0], [0.0], [1.0]])
+
+
+def test_point_cloud_greedy_permutation_uses_every_index(duplicate_points):
+    result = GeometryUtils.get_greedy_perm_pc(duplicate_points, 3)
+    np.testing.assert_array_equal(np.sort(result["perm"]), [0, 1, 2])
+    assert result["lambdas"][-1] == 0
+    np.testing.assert_array_equal(result["D"], GeometryUtils.get_csm(result["Y"], duplicate_points))
+
+
+def test_distance_matrix_greedy_permutation_uses_every_index(duplicate_points):
+    distances = GeometryUtils.get_ssm(duplicate_points).astype(int)
+    original = distances.copy()
+    result = GeometryUtils.get_greedy_perm_dm(distances, 3)
+    np.testing.assert_array_equal(np.sort(result["perm"]), [0, 1, 2])
+    assert result["lambdas"][-1] == 0
+    np.testing.assert_array_equal(result["DLandmarks"], original[result["perm"]])
+    np.testing.assert_array_equal(distances, original)
+
+
+def test_geodesic_distance_columns_match_a_permutation(duplicate_points):
+    distances, permutation = GeometryUtils.landmark_geodesic_distance(duplicate_points, 3, 3)
+    np.testing.assert_array_equal(np.sort(permutation), [0, 1, 2])
+    np.testing.assert_array_equal(distances, GeometryUtils.get_ssm(duplicate_points[permutation]))

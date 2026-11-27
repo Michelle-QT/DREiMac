@@ -79,6 +79,13 @@ class GeometryUtils:
     def get_ssm(X):
         return GeometryUtils.get_csm(X, X)
 
+    @staticmethod
+    def _farthest_available(distances, available):
+        candidates = np.flatnonzero(available)
+        index = candidates[np.argmax(distances[candidates])]
+        available[index] = False
+        return index
+
     # Greedy Permutations
     @staticmethod
     def get_greedy_perm_pc(X, M, csm_fn=get_csm.__func__):
@@ -109,13 +116,17 @@ class GeometryUtils:
         # By default, takes the first point in the permutation to be the
         # first point in the point cloud, but could be random
         N = X.shape[0]
+        if not 1 <= M <= N:
+            raise ValueError(f"The landmark count must be between 1 and {N}")
+        available = np.ones(N, dtype=bool)
+        available[0] = False
         perm = np.zeros(M, dtype=np.int64)
         lambdas = np.zeros(M)
         ds = csm_fn(X[0, :][None, :], X).flatten()
         D = np.zeros((M, N))
         D[0, :] = ds
         for i in range(1, M):
-            idx = np.argmax(ds)
+            idx = GeometryUtils._farthest_available(ds, available)
             perm[i] = idx
             lambdas[i] = ds[idx]
             thisds = csm_fn(X[idx, :][None, :], X).flatten()
@@ -147,11 +158,16 @@ class GeometryUtils:
         """
         # By default, takes the first point in the permutation to be the
         # first point in the point cloud, but could be random
+        N = D.shape[0]
+        if not 1 <= M <= N:
+            raise ValueError(f"The landmark count must be between 1 and {N}")
+        available = np.ones(N, dtype=bool)
+        available[0] = False
         perm = np.zeros(M, dtype=np.int64)
         lambdas = np.zeros(M)
         ds = D[0, :]
         for i in range(1, M):
-            idx = np.argmax(ds)
+            idx = GeometryUtils._farthest_available(ds, available)
             perm[i] = idx
             lambdas[i] = ds[idx]
             ds = np.minimum(ds, D[idx, :])
@@ -187,8 +203,10 @@ class GeometryUtils:
             Permutation of [0, ..., n-1] which makes the rows of X correspond to the columns of dist_landmarks_points.
 
         """
-        assert n_landmarks <= X.shape[0]
-        assert n_neighbors <= X.shape[0]
+        n_points = X.shape[0]
+        if not 1 <= n_landmarks <= n_points:
+            raise ValueError(f"The landmark count must be between 1 and {n_points}")
+        assert n_neighbors <= n_points
 
         spatial_tree = KDTree(X)
         distances_nn, indices_nn = spatial_tree.query(X, k=n_neighbors)
@@ -202,23 +220,20 @@ class GeometryUtils:
         )
 
         # furthest point sampling
-        n_points = X.shape[0]
+        available = np.ones(n_points, dtype=bool)
+        available[0] = False
         perm = np.zeros(n_landmarks, dtype=np.int64)
-        lambdas = np.zeros(n_landmarks)
         ds = shortest_path(kneighbors_graph, indices=0, directed=False)
         D = np.zeros((n_landmarks, n_points))
         D[0, :] = ds
         for i in range(1, n_landmarks):
-            idx = np.argmax(ds)
+            idx = GeometryUtils._farthest_available(ds, available)
             perm[i] = idx
-            lambdas[i] = ds[idx]
             thisds = shortest_path(kneighbors_graph, indices=idx, directed=False)
             D[i, :] = thisds
             ds = np.minimum(ds, thisds)
 
-        perm_rest_points = np.setdiff1d(
-            np.arange(0, n_points, dtype=int), perm, assume_unique=True
-        )
+        perm_rest_points = np.flatnonzero(available)
         perm_all_points = np.concatenate((perm, perm_rest_points))
 
         dist_landmarks_points = D[:, perm_all_points]
