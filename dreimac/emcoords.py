@@ -158,7 +158,9 @@ class EMCoords(object):
         end = cohombirth_rips
         if start > end:
             raise Exception(
-                "The cohomology class selected is too short, try setting standard_range to False."
+                f"The scale interval is empty (start={start}, end={end}). "
+                "Try using more landmarks. Changing perc cannot repair an empty interval. "
+                "Setting standard_range=False retains only the Rips-level guarantee."
             )
         self._rips_threshold = (1 - perc) * start + perc * end
         self._r_cover = self._rips_threshold / 2

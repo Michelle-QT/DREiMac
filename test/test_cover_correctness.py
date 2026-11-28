@@ -18,6 +18,13 @@ def test_invalid_perc(perc):
         model.get_coordinates(perc=perc)
 
 
+def test_empty_standard_range_reports_bounds_and_suggests_landmarks():
+    distances = np.minimum(cycle_metric(4), 1.5)
+    model = CircularCoords(distances, 4, distance_matrix=True)
+    with pytest.raises(Exception, match=r"start=2\.0, end=1\.5.*more landmarks"):
+        model.get_coordinates(standard_range=True)
+
+
 def test_open_rips_threshold_at_birth():
     model = CircularCoords(cycle_metric(), 16, distance_matrix=True)
     at_birth = model.get_coordinates(perc=0, standard_range=False)
