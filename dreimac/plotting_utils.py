@@ -1,7 +1,5 @@
 import warnings
 import numpy as np
-import matplotlib.pyplot as plt
-from matplotlib.offsetbox import OffsetImage, AnnotationBbox
 
 
 class PlotUtils:
@@ -28,6 +26,9 @@ class PlotUtils:
             on current axes by calling gca()
 
         """
+        import matplotlib.pyplot as plt
+        from matplotlib.offsetbox import OffsetImage, AnnotationBbox
+
         # https://stackoverflow.com/questions/22566284/matplotlib-how-to-plot-images-instead-of-points
 
         ax = ax or plt.gca()
@@ -81,6 +82,8 @@ class PlotUtils:
 
         """
 
+        import matplotlib.pyplot as plt
+
         ax = ax or plt.gca()
         t = np.linspace(0, 2 * np.pi, 200)
         ax.plot(np.cos(t), np.sin(t), "c")
@@ -114,6 +117,8 @@ class PlotUtils:
             on current axes by calling gca()
 
         """
+
+        import matplotlib.pyplot as plt
 
         second_circle_offset = 2.5
         ax = ax or plt.gca()
@@ -224,6 +229,8 @@ class PlotUtils:
         """
 
         if ax is None:
+            import matplotlib.pyplot as plt
+
             figure = plt.gcf()
             if figure.axes and figure.gca().name == "3d":
                 ax = figure.gca()
@@ -283,6 +290,8 @@ class PlotUtils:
             A function with which to color the points, or a list of colors
 
         """
+
+        import matplotlib.pyplot as plt
 
         def _plot_rp2_circle(
             ax, arrowcolor="c", facecolor=(0.15, 0.15, 0.15), do_arrows=True, pad=1.1
@@ -372,6 +381,8 @@ class PlotUtils:
             )
         colors = np.asarray(f)
         if colors.size and not (colors.ndim == 2 and colors.shape[1] in (3, 4)):
+            import matplotlib.pyplot as plt
+
             colors = colors.ravel() - np.min(colors)
             span = np.max(colors)
             if span != 0:
