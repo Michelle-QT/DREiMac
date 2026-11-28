@@ -23,6 +23,35 @@ from .combinatorial import (
 )
 
 
+@jit(fastmath=True, nopython=True)
+def _delta0_get_row_columns_values(
+    dist_mat: np.ndarray,
+    threshold: float,
+    lookup_table: np.ndarray,
+    n_points: int,
+    rows: np.ndarray,
+    columns: np.ndarray,
+    values: np.ndarray,
+):
+    n_entries = 0
+    for i in range(n_points):
+        for j in range(i + 1, n_points):
+            if dist_mat[i, j] < threshold:
+                row_index = combinatorial_number_system_d1_forward(
+                    i, j, lookup_table
+                )
+                rows[n_entries] = row_index
+                columns[n_entries] = i
+                values[n_entries] = 1
+                n_entries += 1
+
+                rows[n_entries] = row_index
+                columns[n_entries] = j
+                values[n_entries] = -1
+                n_entries += 1
+    return n_entries
+
+
 class GeometryUtils:
     """
     Utilities for subsampling from point clouds and distance matrices.
@@ -337,34 +366,6 @@ class CohomologyUtils:
         rows = np.empty((max_n_entries,), dtype=np.int32)
         columns = np.empty((max_n_entries,), dtype=np.int32)
         values = np.empty((max_n_entries,), dtype=float)
-
-        @jit(fastmath=True, nopython=True)
-        def _delta0_get_row_columns_values(
-            dist_mat: np.ndarray,
-            threshold: float,
-            lookup_table: np.ndarray,
-            n_points: int,
-            rows: np.ndarray,
-            columns: np.ndarray,
-            values: np.ndarray,
-        ):
-            n_entries = 0
-            for i in range(n_points):
-                for j in range(i + 1, n_points):
-                    if dist_mat[i, j] < threshold:
-                        row_index = combinatorial_number_system_d1_forward(
-                            i, j, lookup_table
-                        )
-                        rows[n_entries] = row_index
-                        columns[n_entries] = i
-                        values[n_entries] = 1
-                        n_entries += 1
-
-                        rows[n_entries] = row_index
-                        columns[n_entries] = j
-                        values[n_entries] = -1
-                        n_entries += 1
-            return n_entries
 
         n_entries = _delta0_get_row_columns_values(
             dist_mat, threshold, lookup_table, n_points, rows, columns, values

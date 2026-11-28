@@ -247,29 +247,6 @@ def _make_inner_product(dist_mat, threshold, lookup_table):
     columns = np.empty((max_n_entries,), dtype=int)
     values = np.empty((max_n_entries,), dtype=float)
 
-    @jit(fastmath=True, nopython=True)
-    def _make_inner_product_get_row_columns_values(
-        dist_mat: np.ndarray,
-        threshold: float,
-        lookup_table: np.ndarray,
-        n_points: int,
-        rows: np.ndarray,
-        columns: np.ndarray,
-        values: np.ndarray,
-    ):
-        n_entries = 0
-        for i in range(n_points):
-            for j in range(i + 1, n_points):
-                if dist_mat[i, j] < threshold:
-                    row_index = combinatorial_number_system_d1_forward(
-                        i, j, lookup_table
-                    )
-                    rows[n_entries] = row_index
-                    columns[n_entries] = row_index
-                    values[n_entries] = 1
-                    n_entries += 1
-        return n_entries
-
     n_entries = _make_inner_product_get_row_columns_values(
         dist_mat, threshold, lookup_table, n_points, rows, columns, values
     )
@@ -284,6 +261,30 @@ def _make_inner_product(dist_mat, threshold, lookup_table):
     return W, WSqrt
 
 
+@jit(fastmath=True, nopython=True)
+def _make_inner_product_get_row_columns_values(
+    dist_mat: np.ndarray,
+    threshold: float,
+    lookup_table: np.ndarray,
+    n_points: int,
+    rows: np.ndarray,
+    columns: np.ndarray,
+    values: np.ndarray,
+):
+    n_entries = 0
+    for i in range(n_points):
+        for j in range(i + 1, n_points):
+            if dist_mat[i, j] < threshold:
+                row_index = combinatorial_number_system_d1_forward(
+                    i, j, lookup_table
+                )
+                rows[n_entries] = row_index
+                columns[n_entries] = row_index
+                values[n_entries] = 1
+                n_entries += 1
+    return n_entries
+
+
 def _sparse_integrate(
     harm_rep,
     integral,
@@ -296,26 +297,28 @@ def _sparse_integrate(
     n_points = integral.shape[0]
     theta_matrix = np.zeros((n_points, n_points))
 
-    @jit(fastmath=True, nopython=True)
-    def _cocycle_to_matrix(
-        dist_mat: np.ndarray,
-        threshold: float,
-        lookup_table: np.ndarray,
-        n_points: int,
-        theta_matrix: np.ndarray,
-    ):
-        for i in range(n_points):
-            for j in range(i + 1, n_points):
-                if dist_mat[i, j] < threshold:
-                    index = combinatorial_number_system_d1_forward(i, j, lookup_table)
-                    theta_matrix[i, j] = harm_rep[index]
-
-    _cocycle_to_matrix(dist_mat, threshold, lookup_table, n_points, theta_matrix)
+    _cocycle_to_matrix(harm_rep, dist_mat, threshold, lookup_table, n_points, theta_matrix)
 
     class_map = integral[membership_function].copy()
     for i in range(class_map.shape[0]):
         class_map[i] += theta_matrix[membership_function[i], :].dot(part_unity[:, i])
     return np.mod(2 * np.pi * class_map, 2 * np.pi)
+
+
+@jit(fastmath=True, nopython=True)
+def _cocycle_to_matrix(
+    harm_rep: np.ndarray,
+    dist_mat: np.ndarray,
+    threshold: float,
+    lookup_table: np.ndarray,
+    n_points: int,
+    theta_matrix: np.ndarray,
+):
+    for i in range(n_points):
+        for j in range(i + 1, n_points):
+            if dist_mat[i, j] < threshold:
+                index = combinatorial_number_system_d1_forward(i, j, lookup_table)
+                theta_matrix[i, j] = harm_rep[index]
 
 
 @jit(fastmath=True, nopython=True)
